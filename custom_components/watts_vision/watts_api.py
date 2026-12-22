@@ -1,11 +1,13 @@
 import logging
-import time
+import threading
 from datetime import datetime, timedelta
 
 import requests
 from homeassistant.core import HomeAssistant
 
 _LOGGER = logging.getLogger(__name__)
+
+REQUEST_TIMEOUT = 30
 
 
 class WattsApi:
@@ -19,7 +21,7 @@ class WattsApi:
         self._token = None
         self._token_expires = None
         self._refresh_token = None
-        self._refreshing_token = False
+        self._token_lock = threading.Lock()
         self._refresh_expires_in = None
         self._smartHomeData = {}
 
@@ -61,6 +63,7 @@ class WattsApi:
         request_token_result = requests.post(
             url="https://auth.smarthome.wattselectronics.com/realms/watts/protocol/openid-connect/token",
             data=payload,
+            timeout=REQUEST_TIMEOUT,
         )
 
         if request_token_result.status_code == 200:
@@ -81,7 +84,7 @@ class WattsApi:
             "Something went wrong fetching the token for type {}: {} {}".format(
                 payload["grant_type"],
                 request_token_result.status_code,
-                request_token_result.json(),
+                request_token_result.text[:200],
             )
         )
         if payload["grant_type"] == "refresh_token":
@@ -107,6 +110,7 @@ class WattsApi:
             url="https://smarthome.wattselectronics.com/api/v0.1/human/user/read/",
             headers=headers,
             data=payload,
+            timeout=REQUEST_TIMEOUT,
         )
 
         if self.check_response(user_data_result):
@@ -125,6 +129,7 @@ class WattsApi:
             url="https://smarthome.wattselectronics.com/api/v0.1/human/smarthome/read/",
             headers=headers,
             data=payload,
+            timeout=REQUEST_TIMEOUT,
         )
         _LOGGER.debug("Load devices.")
 
@@ -135,20 +140,13 @@ class WattsApi:
 
     def _refresh_token_if_expired(self) -> None:
         """Check if token is expired and request a new one."""
-        now = datetime.now()
-
-        timeout = 10
-        while self._refreshing_token and timeout != 0:
-            _LOGGER.debug("Refresh in action.")
-            time.sleep(1 / 10)
-            --timeout
-
-        if (self._token_expires and self._token_expires <= now) or (
-            self._refresh_expires_in and self._refresh_expires_in <= now
-        ):
-            self._refreshing_token = True
-            self.getLoginToken()
-            self._refreshing_token = False
+        # The lock is always released, also when getLoginToken raises.
+        with self._token_lock:
+            now = datetime.now()
+            if (self._token_expires and self._token_expires <= now) or (
+                self._refresh_expires_in and self._refresh_expires_in <= now
+            ):
+                self.getLoginToken()
 
     def reloadDevices(self):
         """Load devices for each smart home"""
@@ -257,6 +255,7 @@ class WattsApi:
             url="https://smarthome.wattselectronics.com/api/v0.1/human/query/push/",
             headers=headers,
             data=payload,
+            timeout=REQUEST_TIMEOUT,
         )
 
         if self.check_response(push_result):
@@ -274,6 +273,7 @@ class WattsApi:
             url="https://smarthome.wattselectronics.com/api/v0.1/human/sandbox/check_last_connexion/",
             headers=headers,
             data=payload,
+            timeout=REQUEST_TIMEOUT,
         )
 
         if self.check_response(last_connection_result):
@@ -302,7 +302,7 @@ class WattsApi:
             return False
         # raise UnHandledStatuException(response.status_code)
         _LOGGER.error(
-            f"Unexpected status code {response.status_code} {response.json()}"
+            f"Unexpected status code {response.status_code} {response.text[:200]}"
         )
 
         if response.status_code == 401:
