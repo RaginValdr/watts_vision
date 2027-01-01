@@ -391,7 +391,7 @@ class WattsVisionSetTemperatureSensor(SensorEntity):
         smartHomeDevice = self.client.getDevice(self.smartHome, self.id)
 
         if smartHomeDevice["gv_mode"] == "1":
-            self._state = NaN
+            self._state = None
         else:
             value = int(smartHomeDevice[_TEMP_TYPE_TO_DEVICE[_DEVICE_TO_MODE_TYPE[smartHomeDevice["gv_mode"]].temp_type]])
             if self.hass.config.units.temperature_unit == UnitOfTemperature.CELSIUS:
