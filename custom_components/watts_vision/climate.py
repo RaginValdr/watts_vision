@@ -24,7 +24,7 @@ from .const import (
     _HEAT_MODE_TO_DEVICE,
     HeatMode,
 )
-from .watts_api import WattsApi
+from .watts_api import WattsApi, is_on_off_device
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -45,6 +45,10 @@ async def async_setup_entry(
                 for z in range(len(smartHomes[y]["zones"])):
                     if smartHomes[y]["zones"][z]["devices"] is not None:
                         for x in range(len(smartHomes[y]["zones"][z]["devices"])):
+                            if is_on_off_device(
+                                smartHomes[y]["zones"][z]["devices"][x]
+                            ):
+                                continue
                             devices.append(
                                 WattsThermostat(
                                     wattsClient,

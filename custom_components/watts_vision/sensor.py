@@ -18,7 +18,7 @@ from .const import (
     _DEVICE_TO_MODE_TYPE,
     _TEMP_TYPE_TO_DEVICE,
 )
-from .watts_api import WattsApi
+from .watts_api import WattsApi, is_on_off_device
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -41,6 +41,10 @@ async def async_setup_entry(
                 for z in range(len(smartHomes[y]["zones"])):
                     if smartHomes[y]["zones"][z]["devices"] is not None:
                         for x in range(len(smartHomes[y]["zones"][z]["devices"])):
+                            if is_on_off_device(
+                                smartHomes[y]["zones"][z]["devices"][x]
+                            ):
+                                continue
                             sensors.append(
                                 WattsVisionPresetModeSensor(
                                     wattsClient,
