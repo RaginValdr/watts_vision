@@ -9,6 +9,14 @@ _LOGGER = logging.getLogger(__name__)
 
 REQUEST_TIMEOUT = 30
 
+# bundle_id of on/off receivers, such as the BT-PR02-RF
+BUNDLE_ID_ON_OFF = "4"
+
+
+def is_on_off_device(device: dict) -> bool:
+    """Return if the device is an on/off receiver instead of a thermostat."""
+    return str(device.get("bundle_id")) == BUNDLE_ID_ON_OFF
+
 
 class WattsApi:
     """Interface to the Watts API."""
@@ -262,6 +270,36 @@ class WattsApi:
             return True
         _LOGGER.debug("pushTemp failed")
         return False
+
+    def pushOnOff(self, smarthome: str, deviceID: str, value: str) -> bool:
+        """Switch an on/off receiver on ("1") or off ("0")."""
+        self._refresh_token_if_expired()
+
+        # The Watts app sends mode 12 to switch on and mode 1 to switch off
+        mode = "12" if value == "1" else "1"
+
+        headers = {"Authorization": f"Bearer {self._token}"}
+        payload = {
+            "token": "true",
+            "context": "1",
+            "smarthome_id": smarthome,
+            "query[id_device]": deviceID,
+            "query[on_off]": value,
+            "query[nv_mode]": mode,
+            "query[gv_mode]": mode,
+            "peremption": "15000",
+            "lang": "nl_NL",
+        }
+        _LOGGER.debug(f"pushOnOff {value} smarthome {smarthome} device {deviceID}")
+
+        push_result = requests.post(
+            url="https://smarthome.wattselectronics.com/api/v0.1/human/query/push/",
+            headers=headers,
+            data=payload,
+            timeout=REQUEST_TIMEOUT,
+        )
+
+        return self.check_response(push_result)
 
     def getLastCommunication(self, smarthome: str, firstTry: bool = True):
         self._refresh_token_if_expired()
