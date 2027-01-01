@@ -206,7 +206,7 @@ class WattsThermostat(ClimateEntity):
                 value = 0
             else:
                 consigne = _TEMP_TYPE_TO_DEVICE[_DEVICE_TO_MODE_TYPE[mode].temp_type]
-                value = int(self._attr_extra_state_attributes[consigne])
+                value = float(self._attr_extra_state_attributes[consigne])
 
         if hvac_mode == HVACMode.OFF:
             self._attr_extra_state_attributes["previous_gv_mode"] = (
@@ -222,7 +222,7 @@ class WattsThermostat(ClimateEntity):
 
         value = min(value, self._attr_max_temp)
         value = max(value, self._attr_min_temp)
-        value = str(value * 10)
+        value = str(round(value * 10))
 
         # reloading the devices may take some time, meanwhile set the new values manually
         smartHomeDevice = self.client.getDevice(self.smartHome, self.id)
@@ -276,7 +276,7 @@ class WattsThermostat(ClimateEntity):
 
     async def async_set_temperature(self, **kwargs):
         """Set new target temperature."""
-        value = int(kwargs["temperature"])
+        value = float(kwargs["temperature"])
 
         # Get the smartHomeDevice
         smartHomeDevice = self.client.getDevice(self.smartHome, self.id)
@@ -295,7 +295,7 @@ class WattsThermostat(ClimateEntity):
         )
         value = min(value, self._attr_max_temp)
         value = max(value, self._attr_min_temp)
-        value = str(value * 10)
+        value = str(round(value * 10))
         _LOGGER.debug(
             f"Set b-temperature to {value} for device {self._name} in mode {temp_type}"
         )
